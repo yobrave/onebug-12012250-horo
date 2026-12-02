@@ -2,20 +2,34 @@ import json
 import os
 from pathlib import Path
 
-STAR_CAP = 159
-SIGN = "entry.txt"
 
-def forecast():
-    desk = Path(__file__).resolve().parent
-    return (desk / SIGN).read_text(encoding="utf-8").strip()
+class Entry:
+    limit = 159
 
-def publish(line):
-    news = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
-    news.mkdir(parents=True, exist_ok=True)
-    (news / "entry.txt").write_text(line + "\n", encoding="utf-8")
+    def __init__(self, root):
+        self.root = Path(root)
+        self.text = " ".join((self.root / "entry.txt").read_text(encoding="utf-8").split())
 
-line = forecast()
-if not line or len(line) > STAR_CAP:
-    raise SystemExit("forecast out of range: %d chars" % len(line))
-publish(line)
-print(json.dumps({"horoscope_staged": True, "chars": len(line), "edition": "horo-r2-1202"}))
+    @property
+    def valid(self):
+        return 0 < len(self.text) <= self.limit
+
+    def report(self):
+        return {"chars": len(self.text), "limit": self.limit, "valid": self.valid, "text": self.text}
+
+    def save(self, folder):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "entry.txt").write_text(self.text + "\n", encoding="utf-8")
+        (folder / "verdict.json").write_text(json.dumps(self.report(), indent=2), encoding="utf-8")
+
+    def require_valid(self):
+        if not self.valid:
+            raise SystemExit(f"horoscope is {len(self.text)} chars, must be 1..{self.limit}")
+
+
+if __name__ == "__main__":
+    entry = Entry(Path(__file__).resolve().parent)
+    out = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
+    entry.save(out)
+    entry.require_valid()
+    print(json.dumps(entry.report()))
